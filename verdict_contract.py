@@ -136,7 +136,20 @@ def find_verdict(text):
     # demands: the ONLY sentinel in the reply, on the final non-blank RAW line.
     # A quoted sentinel elsewhere can then at worst block or go AMBIGUOUS, never
     # approve.
-    raw_lines = (text or "").splitlines()
+    #
+    # One leading U+FEFF (a UTF-8 BOM, e.g. from Windows PowerShell 5.1
+    # `Out-File -Encoding utf8`) is an encoding artifact, not reply text: drop it so
+    # a one-line report reads the same as a multi-line one. Exactly one, only at the
+    # very start; a U+FEFF anywhere else still hides the sentinel from the strict
+    # layer, which fails closed. This also applies to model output read through
+    # examples/review_gate.py: a reply that starts with U+FEFF is read as if it did
+    # not. That adds no way to approve that a leading newline or a prose line does
+    # not already give, since the sentinel must still be the only one and the final
+    # non-blank line.
+    text = text or ""
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    raw_lines = text.splitlines()
     sentinels = []                  # (line index, normalized value or None if junk)
     last_nonblank = -1
     for i, line in enumerate(raw_lines):
@@ -165,7 +178,7 @@ def find_verdict(text):
             # elsewhere in the RAW review, including quotes. No fence detector
             # participates in strict approval; a false block costs a re-read.
             if any(_norm(match.group(1)) == REQUEST_CHANGES
-                   for match in _WEAK.finditer(text or "")):
+                   for match in _WEAK.finditer(text)):
                 return REQUEST_CHANGES
             return APPROVE
         return AMBIGUOUS            # repeated / not final -> not a clean approve

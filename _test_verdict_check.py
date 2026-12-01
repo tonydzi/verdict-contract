@@ -46,6 +46,20 @@ CASES = [
     ("non-final APPROVE -> 4", (S + "APPROVE\ntrailing prose\n").encode(), 4),
     ("no verdict -> 4", b"looks fine to me\n", 4),
     ("empty file -> 4", b"", 4),
+    # UTF-8 BOM, as written by Windows PowerShell 5.1 `Out-File -Encoding utf8` (#13)
+    ("BOM + one-line APPROVE -> 0", b"\xef\xbb\xbf" + (S + "APPROVE").encode() + b"\n", 0),
+    ("BOM + one-line APPROVE, CRLF -> 0",
+     b"\xef\xbb\xbf" + (S + "APPROVE").encode() + b"\r\n", 0),
+    ("BOM + one-line REQUEST_CHANGES -> 3",
+     b"\xef\xbb\xbf" + (S + "REQUEST_CHANGES").encode() + b"\n", 3),
+    ("BOM + non-final APPROVE -> 4",
+     b"\xef\xbb\xbf" + (S + "APPROVE").encode() + b"\ntrailing prose\n", 4),
+    ("two BOMs + one-line APPROVE -> 4",
+     b"\xef\xbb\xbf\xef\xbb\xbf" + (S + "APPROVE").encode() + b"\n", 4),
+    ("BOM mid-file before the sentinel -> 4",
+     b"ok\n\xef\xbb\xbf" + (S + "APPROVE").encode() + b"\n", 4),
+    ("UTF-16 LE BOM stays an error -> 1",
+     b"\xff\xfe" + (S + "APPROVE").encode("utf-16-le"), 1),
 ]
 
 

@@ -168,6 +168,29 @@ def main():
     # trailing blank lines after a final APPROVE must not break the position rule
     if vc.find_verdict("review text\n===VERDICT=== APPROVE\n\n  \n") != A:
         fails.append("trailing blanks broke the final-line APPROVE")
+    # A UTF-8 BOM (U+FEFF) is an encoding artifact, not model output (Windows
+    # PowerShell 5.1 `Out-File -Encoding utf8` writes one). One leading BOM must not
+    # change the verdict of a one-line report (#13); it must never make a verdict
+    # EASIER to reach than the same text without it, and only the very first
+    # character is exempt.
+    bom = "\ufeff"
+    for raw, want in [
+        (bom + "===VERDICT=== APPROVE\n", A),
+        (bom + "===VERDICT=== APPROVE", A),
+        (bom + "===VERDICT=== REQUEST_CHANGES\n", R),
+        (bom + "fine\n===VERDICT=== APPROVE\n", A),
+        (bom + "===VERDICT=== REJECT\n", AMB),
+        (bom + "===VERDICT=== APPROVE\nmore prose\n", AMB),
+        (bom + "===VERDICT=== APPROVE\n===VERDICT=== APPROVE\n", AMB),
+        # only ONE leading BOM is stripped, and only at the very start of the text
+        (bom + bom + "===VERDICT=== APPROVE\n", AMB),
+        ("\n" + bom + "===VERDICT=== APPROVE\n", AMB),
+        ("fine\n" + bom + "===VERDICT=== APPROVE\n", AMB),
+        (bom, None),
+    ]:
+        got = vc.find_verdict(raw)
+        if got != want:
+            fails.append("BOM: %r -> %r, want %r" % (raw, got, want))
 
     # --- 2. loud rendering + exit-code gate ----------------------------------------
     if "!!" not in vc.verdict_line("no verdict here"):
