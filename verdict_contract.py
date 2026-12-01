@@ -141,7 +141,11 @@ def find_verdict(text):
     # `Out-File -Encoding utf8`) is an encoding artifact, not reply text: drop it so
     # a one-line report reads the same as a multi-line one. Exactly one, only at the
     # very start; a U+FEFF anywhere else still hides the sentinel from the strict
-    # layer, which fails closed.
+    # layer, which fails closed. This also applies to model output read through
+    # examples/review_gate.py: a reply that starts with U+FEFF is read as if it did
+    # not. That adds no way to approve that a leading newline or a prose line does
+    # not already give, since the sentinel must still be the only one and the final
+    # non-blank line.
     text = text or ""
     if text.startswith("\ufeff"):
         text = text[1:]
