@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A report saved with a UTF-8 byte order mark (Windows PowerShell 5.1 `Out-File -Encoding utf8`) now reads the same as one without it, so the README quick start gives `VERDICT: APPROVE` instead of AMBIGUOUS. This also closes a case where a BOM hid the first marker, so a BOM-prefixed report with two APPROVE markers read as APPROVE. (#13)
+- A report saved with a UTF-8 byte order mark (Windows PowerShell 5.1 `Out-File -Encoding utf8`) now reads the same as one without it, so the README quick start gives `VERDICT: APPROVE` instead of AMBIGUOUS. This also closes a case where a BOM hid the first marker, so a BOM-prefixed report with two APPROVE markers read as APPROVE. Thanks @Beehtrix (#14), who fixed #13.
 - `examples/prompt_guard.py` - checks a prompt before it is sent: `PROMPT_RULE` verbatim, no look-alike verdict format anywhere in it. Thanks @b7n0de (#9), who found the case in #8.
 
 ## v0.1.0 - 2026-08-04
