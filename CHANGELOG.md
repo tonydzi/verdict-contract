@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The strict layer and fence stripper now split lines on CR / LF / CRLF only. `str.splitlines()` also broke on VT, FF, FS/GS/RS, NEL, U+2028 and U+2029, so prose on the same visual line as `===VERDICT=== APPROVE` could still read as a clean final APPROVE. Those eight separators now leave the reply AMBIGUOUS, matching a plain space. Thanks @Beehtrix, who fixed #10.
 - A report saved with a UTF-8 byte order mark (Windows PowerShell 5.1 `Out-File -Encoding utf8`) now reads the same as one without it, so the README quick start gives `VERDICT: APPROVE` instead of AMBIGUOUS. This also closes a case where a BOM hid the first marker, so a BOM-prefixed report with two APPROVE markers read as APPROVE. Thanks @Beehtrix (#14), who fixed #13.
 - `examples/prompt_guard.py` - checks a prompt before it is sent: `PROMPT_RULE` verbatim, no look-alike verdict format anywhere in it. Thanks @b7n0de (#9), who found the case in #8.
 

@@ -95,9 +95,9 @@ NONE_CASES = [
 # --- line endings: normalising a reply must not change its exit code ---------------
 # A bounded version of the 4,851,294-sequence search from issue #1: every sequence of
 # 1 to 3 of these blocks that contains a CR is judged raw and after CRLF -> LF, then
-# lone CR -> LF. str.splitlines() already breaks a line at a lone CR, so both must give
-# the same exit code. Deleting CR instead of turning it into LF, or splitting the raw
-# reply at LF only, makes some of these sequences flip.
+# lone CR -> LF. The parser splits on CR/LF/CRLF only (same set as this normalisation),
+# so both must give the same exit code. Deleting CR instead of turning it into LF, or
+# splitting the raw reply at LF only, makes some of these sequences flip.
 BLOCKS = ["ok", "\r", "\n", "\r\n", "===VERDICT===", " ", "APPROVE", "REQUEST_CHANGES",
           "```", "VERDICT:", "\t", "**", "> ", "# "]
 # Two of the 14 blocks hold a CR, so 14**k - 12**k sequences of length k contain one.
@@ -191,6 +191,27 @@ def main():
         got = vc.find_verdict(raw)
         if got != want:
             fails.append("BOM: %r -> %r, want %r" % (raw, got, want))
+
+    # Exotic separators that str.splitlines() treats as line breaks must NOT turn
+    # same-line prose into a clean final APPROVE (#10). A plain space already stays
+    # AMBIGUOUS; VT/FF/FS/GS/RS/NEL/U+2028/U+2029 used to return APPROVE.
+    for sep in ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
+        raw = "Do not end with" + sep + "===VERDICT=== APPROVE"
+        got = vc.find_verdict(raw)
+        if got != AMB:
+            fails.append("exotic split %r -> %r, want AMBIGUOUS (same-line prose)"
+                         % (sep, got))
+    if vc.find_verdict("Do not end with ===VERDICT=== APPROVE") != AMB:
+        fails.append("space before sentinel must stay AMBIGUOUS")
+    # Real newlines (LF, CR, CRLF) still put a lone REQUEST_CHANGES on its own line
+    # and that still blocks.
+    for nl in ("\n", "\r", "\r\n"):
+        raw = "findings" + nl + "===VERDICT=== REQUEST_CHANGES"
+        if vc.find_verdict(raw) != R:
+            fails.append("RC alone after %r did not block" % nl)
+        raw_ok = "findings" + nl + "===VERDICT=== APPROVE"
+        if vc.find_verdict(raw_ok) != A:
+            fails.append("APPROVE alone after %r did not approve" % nl)
 
     # --- 2. loud rendering + exit-code gate ----------------------------------------
     if "!!" not in vc.verdict_line("no verdict here"):
