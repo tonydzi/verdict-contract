@@ -94,6 +94,16 @@ _WEAK = re.compile(
 # quoted diff does not trip a weak "VERDICT: ..." read.
 _FENCE_EDGE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 
+# Line breaks for the strict layer and fence stripper: CR, LF and CRLF only.
+# str.splitlines() also breaks on VT/FF/FS/GS/RS/NEL/U+2028/U+2029, which let
+# same-line prose before a sentinel look like a clean final APPROVE (#10).
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
+
+
+def _split_lines(text):
+    """Split on CR / LF / CRLF only -- not the wider str.splitlines() set."""
+    return _LINE_BREAK.split(text or "")
+
 
 def _strip_fences(text):
     """Drop fenced blocks with a line-by-line state machine, not a regex: a regex
@@ -102,7 +112,7 @@ def _strip_fences(text):
     never-approving weak layer consumes the result. Closing fence: same char, at
     least the opening length, bare on its line."""
     out, char, ln = [], None, 0
-    for line in (text or "").splitlines():
+    for line in _split_lines(text):
         m = _FENCE_EDGE.match(line)
         if char is None:
             if m:
@@ -149,7 +159,7 @@ def find_verdict(text):
     text = text or ""
     if text.startswith("\ufeff"):
         text = text[1:]
-    raw_lines = text.splitlines()
+    raw_lines = _split_lines(text)
     sentinels = []                  # (line index, normalized value or None if junk)
     last_nonblank = -1
     for i, line in enumerate(raw_lines):
