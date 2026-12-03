@@ -10,6 +10,7 @@ Run:  python3 test_verdict_contract.py     (exit 0 = green)
 """
 import itertools
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -258,6 +259,20 @@ def main():
     # approve.
     if vc.find_verdict("===VERDICT===\rAPPROVE") != AMB:
         fails.append("a lone CR let a value join a bare marker on one line")
+
+    # --- 5. a failing reviewer is shown, and its blocking reply still blocks ---------
+    # Planted verbatim: a reviewer that prints a blocking verdict, writes to stderr and
+    # exits non-zero. The gate must surface both and keep exit 3 (never 0, never 4).
+    gate = os.path.join(HERE, "examples", "review_gate.py")
+    code = ("import sys;sys.stdout.write('bug\\n===VERDICT=== REQUEST_CHANGES\\n');"
+            "sys.stderr.write('boom');sys.exit(9)")
+    p = subprocess.run([sys.executable, gate, '"%s" -c "%s"' % (sys.executable, code)],
+                       input=b"+y\n", capture_output=True)
+    if p.returncode != 3:
+        fails.append("failed reviewer with a blocking reply exited %d, want 3"
+                     % p.returncode)
+    if b"boom" not in p.stderr or b"reviewer command exited 9" not in p.stderr:
+        fails.append("failed reviewer's stderr/exit status not shown: %r" % p.stderr)
 
     if fails:
         print("FAIL (%d):" % len(fails))
