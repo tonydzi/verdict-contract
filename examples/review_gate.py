@@ -15,7 +15,7 @@ Exit codes:
     0  APPROVE            -- no blocking issues, safe for automation to proceed
     3  REQUEST_CHANGES    -- blocking issues found
     4  AMBIGUOUS / none   -- the model broke the contract; a human must read it
-    1  reviewer output is not valid UTF-8 (never guessed at)
+    1  the diff or the reviewer output is not valid UTF-8 (never guessed at)
     2  usage error
 
 Byte fidelity: the reviewer's stdout is captured as BYTES and decoded strictly as
@@ -45,7 +45,12 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    diff = sys.stdin.read()
+    # Bytes, decoded strictly as UTF-8: sys.stdin.read() would use the locale encoding.
+    try:
+        diff = sys.stdin.buffer.read().decode("utf-8")
+    except UnicodeDecodeError as e:
+        print("review_gate: diff is not valid UTF-8: %s" % e, file=sys.stderr)
+        return 1
     if not diff.strip():
         # An empty diff is not a failed review: there was nothing to object to.
         print("empty diff - nothing to review")

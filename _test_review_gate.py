@@ -41,6 +41,16 @@ def gate(data):
     return p.returncode, p.stdout
 
 
+def gate_diff(diff, env_extra):
+    # the fake reviewer prints the hex of every byte it received on stdin
+    code = "import sys;print(sys.stdin.buffer.read().hex())"
+    reviewer = '"%s" -c "%s"' % (sys.executable, code)
+    env = dict(os.environ, **env_extra)
+    p = subprocess.run([sys.executable, GATE, reviewer], input=diff,
+                       capture_output=True, env=env)
+    return p.returncode, p.stdout, p.stderr
+
+
 def main():
     bad = 0
     for name, data in CASES.items():
@@ -55,6 +65,18 @@ def main():
     ok = got == 1
     bad += not ok
     print("%s %-26s want 1 got %d" % ("ok  " if ok else "FAIL", "invalid utf-8", got))
+    # The diff on stdin must reach the reviewer byte for byte whatever the locale encoding.
+    env = {"PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"}
+    for name, diff in (("utf-8 diff d0 90", b"+\xd0\x90\n"), ("utf-8 diff cafe", b"+caf\xc3\xa9\n")):
+        got, out, _ = gate_diff(diff, env)
+        ok = got == 4 and diff.hex().encode() in out
+        bad += not ok
+        print("%s %-26s want 4 got %d" % ("ok  " if ok else "FAIL", name, got))
+    got, out, err = gate_diff(b"+\xff\xfe\n", env)
+    ok = (got == 1 and b"Traceback" not in err and err.count(b"\n") == 1
+          and b"diff is not valid UTF-8" in err)
+    bad += not ok
+    print("%s %-26s want 1 got %d" % ("ok  " if ok else "FAIL", "invalid utf-8 diff", got))
     return 1 if bad else 0
 
 
