@@ -102,32 +102,31 @@ def main():
             fails.append("args %r -> %s, want 1 or 2" % (args, p.returncode))
     # Several files in one call (pre-commit): any non-APPROVE blocks, and the
     # blocking verdict is named in the output next to its file name.
-    ok = (S + "APPROVE\n").encode()
-    rc_bad = (S + "REQUEST_CHANGES\n").encode()
-    vague = b"looks fine to me\n"
+    ok_md, rc_md, vague_md, bad_md = ("review-ok.md", "review-rc.md",
+                                      "review-vague.md", "review-bad.md")
+    reports = {ok_md: (S + "APPROVE\n").encode(), rc_md: (S + "REQUEST_CHANGES\n").encode(),
+               vague_md: b"looks fine to me\n", bad_md: b"\xff\xfe"}
     with tempfile.TemporaryDirectory() as d:
         paths = {}
-        for name, data in (("review-ok.md", ok), ("review-rc.md", rc_bad),
-                           ("review-vague.md", vague), ("review-bad.md", b"\xff\xfe")):
+        for name, data in reports.items():
             paths[name] = os.path.join(d, name)
             with open(paths[name], "wb") as f:
                 f.write(data)
-        multi = [
-            (["review-ok.md", "review-ok.md"], 0, None),
-            (["review-ok.md", "review-rc.md"], 3, "REQUEST_CHANGES"),
-            (["review-rc.md", "review-ok.md"], 3, "REQUEST_CHANGES"),
-            (["review-ok.md", "review-vague.md"], 4, "(not stated)"),
-            (["review-ok.md", "review-bad.md"], 1, None),
+        multi = [  # (files, want exit, blocking file, text its line must carry)
+            ([ok_md, ok_md], 0, None, None),
+            ([ok_md, rc_md], 3, rc_md, "REQUEST_CHANGES"),
+            ([rc_md, ok_md], 3, rc_md, "REQUEST_CHANGES"),
+            ([ok_md, vague_md], 4, vague_md, "(not stated)"),
+            ([ok_md, bad_md], 1, None, None),
         ]
-        for names, want, text in multi:
+        for names, want, blocker, text in multi:
             p = subprocess.run([sys.executable, CLI] + [paths[n] for n in names],
                                capture_output=True)
             out = p.stdout.decode("utf-8", "replace")
             if p.returncode != want:
                 fails.append("multi %r -> %s, want %s" % (names, p.returncode, want))
-            if text and (text not in out or paths[names[names.index(
-                    "review-rc.md" if want == 3 else "review-vague.md")]] not in out):
-                fails.append("multi %r: output lacks %r with its file name: %r" % (
+            if blocker and (paths[blocker] + ": VERDICT: " + text) not in out:
+                fails.append("multi %r: no '<file>: VERDICT: %s' line: %r" % (
                     names, text, out))
     rc, _ = run(b"\xff\xfe bad utf8\n")
     if rc not in (1, 2):

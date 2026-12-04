@@ -168,7 +168,7 @@ repos:
 By default it runs on files matching `(^|/)review.*\.md$` (for example `reviews/review-42.md`).
 Change that with `files:` under the hook. The hook passes only when every staged report ends in
 `===VERDICT=== APPROVE`; `REQUEST_CHANGES` and ambiguous or missing verdicts fail, and the output
-names the file and the verdict. It uses `language: script`, so it runs `verdict_check.py` straight
+names the verdict (with the file name too when several reports are staged). It uses `language: script`, so it runs `verdict_check.py` straight
 from the clone with your `python3` on PATH: no packaging, nothing to install, stdlib only. On
 Windows, `language: script` needs a shell that honours the `#!/usr/bin/env python3` line (Git Bash).
 
