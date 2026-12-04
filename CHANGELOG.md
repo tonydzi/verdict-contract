@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `.pre-commit-hooks.yaml` - a `verdict-contract` pre-commit hook that rejects a committed reviewer report (default `files: (^|/)review.*\.md$`) unless it ends in an explicit APPROVE. `verdict_check.py` now accepts several files in one call (each line prefixed with its file name, exit is the largest per-file code); one file behaves as before. Fixes #2.
 - `examples/review_gate.py` now shows a failed reviewer's stderr and exit status. Thanks @Beehtrix (#18), who fixed #11.
 - The strict layer and fence stripper now split lines on CR / LF / CRLF only. `str.splitlines()` also broke on VT, FF, FS/GS/RS, NEL, U+2028 and U+2029, so prose on the same visual line as `===VERDICT=== APPROVE` could still read as a clean final APPROVE. Those eight separators now leave the reply AMBIGUOUS, matching a plain space. Thanks @Beehtrix, who fixed #10.
 - A report saved with a UTF-8 byte order mark (Windows PowerShell 5.1 `Out-File -Encoding utf8`) now reads the same as one without it, so the README quick start gives `VERDICT: APPROVE` instead of AMBIGUOUS. This also closes a case where a BOM hid the first marker, so a BOM-prefixed report with two APPROVE markers read as APPROVE. Thanks @Beehtrix (#14), who fixed #13.

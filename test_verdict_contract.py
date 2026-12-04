@@ -12,6 +12,7 @@ import itertools
 import os
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -273,6 +274,35 @@ def main():
                      % p.returncode)
     if b"boom" not in p.stderr or b"reviewer command exited 9" not in p.stderr:
         fails.append("failed reviewer's stderr/exit status not shown: %r" % p.stderr)
+
+    # --- 6. several reports in one call (pre-commit): one block fails the batch -------
+    # An exact REQUEST_CHANGES reply beside an APPROVE must exit 3, and its line must
+    # name its own file, in either order and on a legacy (cp1252) stdout.
+    with tempfile.TemporaryDirectory() as d:
+        ok = os.path.join(d, "review-\u0410.md")
+        rc = os.path.join(d, "review-rc.md")
+        for path, reply in ((ok, "===VERDICT=== APPROVE\n"),
+                            (rc, "Not safe to merge.\n===VERDICT=== REQUEST_CHANGES\n")):
+            with open(path, "wb") as f:
+                f.write(reply.encode("utf-8"))
+        for order in ((ok, rc), (rc, ok)):
+            p = subprocess.run([sys.executable, os.path.join(HERE, "verdict_check.py")]
+                               + list(order), capture_output=True,
+                               env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+            out = p.stdout.decode("cp1252", "replace")
+            if p.returncode != 3:
+                fails.append("multi-report %r exits %d, want 3" % (order, p.returncode))
+            # The CLI escapes what the legacy stdout cannot hold, so compare the escaped
+            # path: a TMPDIR with non-cp1252 characters must not fail this check.
+            shown = rc.encode("cp1252", "backslashreplace").decode("cp1252")
+            if (shown + ": VERDICT: REQUEST_CHANGES") not in out:
+                fails.append("multi-report: blocking file not named in %r" % out)
+        p = subprocess.run([sys.executable, os.path.join(HERE, "verdict_check.py"), ok, ok],
+                           capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+        if p.returncode != 0:
+            fails.append("two APPROVE reports with a non-cp1252 name exit %d, want 0"
+                         % p.returncode)
 
     if fails:
         print("FAIL (%d):" % len(fails))

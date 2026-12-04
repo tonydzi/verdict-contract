@@ -100,6 +100,37 @@ def main():
         p = subprocess.run([sys.executable, CLI] + args, capture_output=True)
         if p.returncode not in (1, 2):
             fails.append("args %r -> %s, want 1 or 2" % (args, p.returncode))
+    # Several files in one call (pre-commit): any non-APPROVE blocks, and the
+    # blocking verdict is named in the output next to its file name.
+    ok_md, rc_md, vague_md, bad_md = ("review-ok.md", "review-rc.md",
+                                      "review-vague.md", "review-bad.md")
+    reports = {ok_md: (S + "APPROVE\n").encode(), rc_md: (S + "REQUEST_CHANGES\n").encode(),
+               vague_md: b"looks fine to me\n", bad_md: b"\xff\xfe"}
+    with tempfile.TemporaryDirectory() as d:
+        paths = {}
+        for name, data in reports.items():
+            paths[name] = os.path.join(d, name)
+            with open(paths[name], "wb") as f:
+                f.write(data)
+        multi = [  # (files, want exit, blocking file, text its line must carry)
+            ([ok_md, ok_md], 0, None, None),
+            ([ok_md, rc_md], 3, rc_md, "REQUEST_CHANGES"),
+            ([rc_md, ok_md], 3, rc_md, "REQUEST_CHANGES"),
+            ([ok_md, vague_md], 4, vague_md, "(not stated)"),
+            ([ok_md, bad_md], 1, None, None),
+        ]
+        for names, want, blocker, text in multi:
+            p = subprocess.run([sys.executable, CLI] + [paths[n] for n in names],
+                               capture_output=True)
+            out = p.stdout.decode("utf-8", "replace")
+            if bad_md in names and paths[bad_md] not in p.stderr.decode("utf-8", "replace"):
+                fails.append("multi %r: unreadable report not named on stderr: %r" % (
+                    names, p.stderr))
+            if p.returncode != want:
+                fails.append("multi %r -> %s, want %s" % (names, p.returncode, want))
+            if blocker and (paths[blocker] + ": VERDICT: " + text) not in out:
+                fails.append("multi %r: no '<file>: VERDICT: %s' line: %r" % (
+                    names, text, out))
     rc, _ = run(b"\xff\xfe bad utf8\n")
     if rc not in (1, 2):
         fails.append("invalid UTF-8 -> %s, want 1 or 2 (never a verdict)" % rc)
@@ -109,7 +140,7 @@ def main():
             print("  - " + f)
         return 1
     print("OK - %d verdict cases x file/stdin, %d byte-fidelity cases, "
-          "usage errors" % (len(CASES), len(fidelity)))
+          "multi-file, usage errors" % (len(CASES), len(fidelity)))
     return 0
 
 
