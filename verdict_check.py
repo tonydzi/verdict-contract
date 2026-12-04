@@ -46,7 +46,8 @@ def check(path):
                 raw = f.read()
         text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        print("verdict_check: cannot read report: %s" % e, file=sys.stderr)
+        print("verdict_check: cannot read report %s: %s"
+              % ("<stdin>" if path == "-" else path, e), file=sys.stderr)
         return None, 1
     return verdict_line(text), exit_code(find_verdict(text))
 

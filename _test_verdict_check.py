@@ -123,6 +123,9 @@ def main():
             p = subprocess.run([sys.executable, CLI] + [paths[n] for n in names],
                                capture_output=True)
             out = p.stdout.decode("utf-8", "replace")
+            if bad_md in names and paths[bad_md] not in p.stderr.decode("utf-8", "replace"):
+                fails.append("multi %r: unreadable report not named on stderr: %r" % (
+                    names, p.stderr))
             if p.returncode != want:
                 fails.append("multi %r -> %s, want %s" % (names, p.returncode, want))
             if blocker and (paths[blocker] + ": VERDICT: " + text) not in out:

@@ -261,7 +261,21 @@ def main():
     if vc.find_verdict("===VERDICT===\rAPPROVE") != AMB:
         fails.append("a lone CR let a value join a bare marker on one line")
 
-    # --- 5. several reports in one call (pre-commit): one block fails the batch -------
+    # --- 5. a failing reviewer is shown, and its blocking reply still blocks ---------
+    # Planted verbatim: a reviewer that prints a blocking verdict, writes to stderr and
+    # exits non-zero. The gate must surface both and keep exit 3 (never 0, never 4).
+    gate = os.path.join(HERE, "examples", "review_gate.py")
+    code = ("import sys;sys.stdout.write('bug\\n===VERDICT=== REQUEST_CHANGES\\n');"
+            "sys.stderr.write('boom');sys.exit(9)")
+    p = subprocess.run([sys.executable, gate, '"%s" -c "%s"' % (sys.executable, code)],
+                       input=b"+y\n", capture_output=True)
+    if p.returncode != 3:
+        fails.append("failed reviewer with a blocking reply exited %d, want 3"
+                     % p.returncode)
+    if b"boom" not in p.stderr or b"reviewer command exited 9" not in p.stderr:
+        fails.append("failed reviewer's stderr/exit status not shown: %r" % p.stderr)
+
+    # --- 6. several reports in one call (pre-commit): one block fails the batch -------
     # An exact REQUEST_CHANGES reply beside an APPROVE must exit 3, and its line must
     # name its own file, in either order and on a legacy (cp1252) stdout.
     with tempfile.TemporaryDirectory() as d:
@@ -278,7 +292,10 @@ def main():
             out = p.stdout.decode("cp1252", "replace")
             if p.returncode != 3:
                 fails.append("multi-report %r exits %d, want 3" % (order, p.returncode))
-            if (rc + ": VERDICT: REQUEST_CHANGES") not in out:
+            # The CLI escapes what the legacy stdout cannot hold, so compare the escaped
+            # path: a TMPDIR with non-cp1252 characters must not fail this check.
+            shown = rc.encode("cp1252", "backslashreplace").decode("cp1252")
+            if (shown + ": VERDICT: REQUEST_CHANGES") not in out:
                 fails.append("multi-report: blocking file not named in %r" % out)
         p = subprocess.run([sys.executable, os.path.join(HERE, "verdict_check.py"), ok, ok],
                            capture_output=True,
