@@ -77,6 +77,27 @@ def main():
           and b"diff is not valid UTF-8" in err)
     bad += not ok
     print("%s %-26s want 1 got %d" % ("ok  " if ok else "FAIL", "invalid utf-8 diff", got))
+    # A failed reviewer must be visible on stderr, without changing the exit code.
+    p = subprocess.run([sys.executable, GATE, "no-such-reviewer-cli-xyz --model x"],
+                       input=b"+y\n", capture_output=True)
+    ok = p.returncode == 4 and b"reviewer command exited" in p.stderr and p.stderr.strip() != b""
+    bad += not ok
+    print("%s %-26s want 4 got %d" % ("ok  " if ok else "FAIL", "missing reviewer", p.returncode))
+    code = "import sys;sys.stderr.write('auth error: not logged in');sys.exit(7)"
+    reviewer = '"%s" -c "%s"' % (sys.executable, code)
+    p = subprocess.run([sys.executable, GATE, reviewer], input=b"+y\n", capture_output=True)
+    ok = (p.returncode == 4 and b"auth error: not logged in" in p.stderr
+          and b"review_gate: reviewer command exited 7" in p.stderr)
+    bad += not ok
+    print("%s %-26s want 4 got %d" % ("ok  " if ok else "FAIL", "reviewer stderr, exit 7", p.returncode))
+    # A blocking review followed by a non-zero reviewer exit still blocks (3).
+    code = ("import sys;sys.stdout.write('bug\\n' + %r);sys.stderr.write('boom');sys.exit(9)"
+            % (S.decode() + "REQUEST_CHANGES\n"))
+    reviewer = '"%s" -c "%s"' % (sys.executable, code)
+    p = subprocess.run([sys.executable, GATE, reviewer], input=b"+y\n", capture_output=True)
+    ok = p.returncode == 3 and b"exited 9" in p.stderr and b"boom" in p.stderr
+    bad += not ok
+    print("%s %-26s want 3 got %d" % ("ok  " if ok else "FAIL", "block then exit 9", p.returncode))
     return 1 if bad else 0
 
 

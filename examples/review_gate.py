@@ -59,6 +59,14 @@ def main(argv):
     prompt = TASK + "\n\n--- DIFF ---\n" + diff
     proc = subprocess.run(argv[1], shell=True, input=prompt.encode("utf-8"),
                           capture_output=True)
+    # Make a failed reviewer visible: its stderr and exit status go to our stderr.
+    # This never changes our exit code (see the comment before the return below).
+    if proc.stderr:
+        sys.stderr.flush()
+        sys.stderr.buffer.write(proc.stderr)
+        sys.stderr.buffer.flush()
+    if proc.returncode != 0:
+        print("review_gate: reviewer command exited %d" % proc.returncode, file=sys.stderr)
     try:
         report = proc.stdout.decode("utf-8")
     except UnicodeDecodeError as e:
