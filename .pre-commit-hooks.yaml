@@ -1,0 +1,6 @@
+- id: verdict-contract
+  name: verdict contract (reviewer report must end in APPROVE)
+  description: Rejects a committed reviewer report unless it ends in an explicit APPROVE.
+  entry: verdict_check.py
+  language: script
+  files: '(^|/)review.*\.md$'

@@ -152,6 +152,26 @@ report = my_model.run(prompt, diff)
 sys.exit(exit_code(find_verdict(report)))
 ```
 
+## pre-commit hook
+
+Reject a commit that contains a reviewer report without an explicit APPROVE. In your
+`.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/tonydzi/verdict-contract
+    rev: main            # pin a tag or commit once you have one you trust
+    hooks:
+      - id: verdict-contract
+```
+
+By default it runs on files matching `(^|/)review.*\.md$` (for example `reviews/review-42.md`).
+Change that with `files:` under the hook. The hook passes only when every staged report ends in
+`===VERDICT=== APPROVE`; `REQUEST_CHANGES` and ambiguous or missing verdicts fail, and the output
+names the file and the verdict. It uses `language: script`, so it runs `verdict_check.py` straight
+from the clone with your `python3` on PATH: no packaging, nothing to install, stdlib only. On
+Windows, `language: script` needs a shell that honours the `#!/usr/bin/env python3` line (Git Bash).
+
 ## What you are looking at
 
 `verdict_contract.py` is the sanitized twin of a module that has gated every code review

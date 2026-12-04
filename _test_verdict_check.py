@@ -100,6 +100,35 @@ def main():
         p = subprocess.run([sys.executable, CLI] + args, capture_output=True)
         if p.returncode not in (1, 2):
             fails.append("args %r -> %s, want 1 or 2" % (args, p.returncode))
+    # Several files in one call (pre-commit): any non-APPROVE blocks, and the
+    # blocking verdict is named in the output next to its file name.
+    ok = (S + "APPROVE\n").encode()
+    rc_bad = (S + "REQUEST_CHANGES\n").encode()
+    vague = b"looks fine to me\n"
+    with tempfile.TemporaryDirectory() as d:
+        paths = {}
+        for name, data in (("review-ok.md", ok), ("review-rc.md", rc_bad),
+                           ("review-vague.md", vague), ("review-bad.md", b"\xff\xfe")):
+            paths[name] = os.path.join(d, name)
+            with open(paths[name], "wb") as f:
+                f.write(data)
+        multi = [
+            (["review-ok.md", "review-ok.md"], 0, None),
+            (["review-ok.md", "review-rc.md"], 3, "REQUEST_CHANGES"),
+            (["review-rc.md", "review-ok.md"], 3, "REQUEST_CHANGES"),
+            (["review-ok.md", "review-vague.md"], 4, "(not stated)"),
+            (["review-ok.md", "review-bad.md"], 1, None),
+        ]
+        for names, want, text in multi:
+            p = subprocess.run([sys.executable, CLI] + [paths[n] for n in names],
+                               capture_output=True)
+            out = p.stdout.decode("utf-8", "replace")
+            if p.returncode != want:
+                fails.append("multi %r -> %s, want %s" % (names, p.returncode, want))
+            if text and (text not in out or paths[names[names.index(
+                    "review-rc.md" if want == 3 else "review-vague.md")]] not in out):
+                fails.append("multi %r: output lacks %r with its file name: %r" % (
+                    names, text, out))
     rc, _ = run(b"\xff\xfe bad utf8\n")
     if rc not in (1, 2):
         fails.append("invalid UTF-8 -> %s, want 1 or 2 (never a verdict)" % rc)
@@ -109,7 +138,7 @@ def main():
             print("  - " + f)
         return 1
     print("OK - %d verdict cases x file/stdin, %d byte-fidelity cases, "
-          "usage errors" % (len(CASES), len(fidelity)))
+          "multi-file, usage errors" % (len(CASES), len(fidelity)))
     return 0
 
 

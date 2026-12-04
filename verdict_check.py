@@ -2,8 +2,12 @@
 """Fail a CI job unless a reviewer report ends in an explicit APPROVE.
 
 Usage:
-    python verdict_check.py <report-file>
+    python verdict_check.py <report-file> [<report-file> ...]
     some-reviewer ... | python verdict_check.py -
+
+With several files (pre-commit passes every staged report in one call) each
+line is prefixed with "<file>: " and the exit is the largest per-file code, so
+any non-APPROVE blocks. With one file the output is unchanged.
 
 Prints verdict_line(report) and exits with exit_code(find_verdict(report)):
     0  APPROVE            (the only exit that lets a job pass)
@@ -32,22 +36,33 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from verdict_contract import exit_code, find_verdict, verdict_line  # noqa: E402
 
 
-def main(argv):
-    if len(argv) != 2:
-        print(__doc__, file=sys.stderr)
-        return 2
+def check(path):
+    """Return (printable verdict line, exit code) for one report path or '-'."""
     try:
-        if argv[1] == "-":
+        if path == "-":
             raw = sys.stdin.buffer.read()
         else:
-            with open(argv[1], "rb") as f:
+            with open(path, "rb") as f:
                 raw = f.read()
         text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
         print("verdict_check: cannot read report: %s" % e, file=sys.stderr)
-        return 1
-    print(verdict_line(text))
-    return exit_code(find_verdict(text))
+        return None, 1
+    return verdict_line(text), exit_code(find_verdict(text))
+
+
+def main(argv):
+    paths = argv[1:]
+    if not paths:
+        print(__doc__, file=sys.stderr)
+        return 2
+    worst = 0
+    for path in paths:
+        line, code = check(path)
+        if line is not None:
+            print(line if len(paths) == 1 else "%s: %s" % (path, line))
+        worst = max(worst, code)
+    return worst
 
 
 if __name__ == "__main__":
