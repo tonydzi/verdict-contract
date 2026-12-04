@@ -51,6 +51,12 @@ def check(path):
     return verdict_line(text), exit_code(find_verdict(text))
 
 
+def printable(text):
+    """Escape what stdout's encoding cannot hold, so a file name never aborts a batch."""
+    enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(enc, "backslashreplace").decode(enc)
+
+
 def main(argv):
     paths = argv[1:]
     if not paths:
@@ -60,7 +66,7 @@ def main(argv):
     for path in paths:
         line, code = check(path)
         if line is not None:
-            print(line if len(paths) == 1 else "%s: %s" % (path, line))
+            print(printable(line if len(paths) == 1 else "%s: %s" % (path, line)))
         worst = max(worst, code)
     return worst
 
