@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A UTF-16 report (Windows PowerShell 5.1 `'...' > report.txt`) still exits 1, but `verdict_check.py` now says it looks like UTF-16 and how to save it as UTF-8, in place of a raw codec error. The README quick start names the PowerShell 5.1 command (#19).
 - `.pre-commit-hooks.yaml` - a `verdict-contract` pre-commit hook that rejects a committed reviewer report (default `files: (^|/)review.*\.md$`) unless it ends in an explicit APPROVE. `verdict_check.py` now accepts several files in one call (each line prefixed with its file name, exit is the largest per-file code); one file behaves as before. Thanks @Beehtrix (#17), who fixed #2.
 - `examples/review_gate.py` now shows a failed reviewer's stderr and exit status. Thanks @Beehtrix (#18), who fixed #11.
 - The strict layer and fence stripper now split lines on CR / LF / CRLF only. `str.splitlines()` also broke on VT, FF, FS/GS/RS, NEL, U+2028 and U+2029, so prose on the same visual line as `===VERDICT=== APPROVE` could still read as a clean final APPROVE. Those eight separators now leave the reply AMBIGUOUS, matching a plain space. Thanks @Beehtrix, who fixed #10.

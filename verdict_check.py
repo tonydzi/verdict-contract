@@ -38,6 +38,8 @@ from verdict_contract import exit_code, find_verdict, verdict_line  # noqa: E402
 
 def check(path):
     """Return (printable verdict line, exit code) for one report path or '-'."""
+    name = "<stdin>" if path == "-" else path
+    raw = b""
     try:
         if path == "-":
             raw = sys.stdin.buffer.read()
@@ -46,8 +48,16 @@ def check(path):
                 raw = f.read()
         text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        print("verdict_check: cannot read report %s: %s"
-              % ("<stdin>" if path == "-" else path, e), file=sys.stderr)
+        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            # A UTF-16 byte order mark. Still exit 1 and still no decoding (byte
+            # fidelity); only say what the file is and how to write it as UTF-8.
+            target = "the report" if path == "-" else path
+            print("verdict_check: cannot read report %s: it looks like UTF-16 "
+                  "(Windows PowerShell 5.1 '>' writes this); save it as UTF-8, e.g. "
+                  "replace `> %s` with `| Set-Content -Path %s -Encoding utf8`"
+                  % (name, target, target), file=sys.stderr)
+        else:
+            print("verdict_check: cannot read report %s: %s" % (name, e), file=sys.stderr)
         return None, 1
     return verdict_line(text), exit_code(find_verdict(text))
 

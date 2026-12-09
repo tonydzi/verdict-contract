@@ -9,7 +9,7 @@ A small Python file that reads an AI code reviewer's answer and turns it into a 
 1. Install Python 3.8 or newer. Nothing else.
 2. Clone it: `git clone https://github.com/tonydzi/verdict-contract` and open the folder.
 3. Run the tests: `python3 test_verdict_contract.py` (on Windows use `python`).
-4. Try it on a fake review: save a text file `report.txt` whose only line is `===VERDICT=== APPROVE`, then run `python3 verdict_check.py report.txt`.
+4. Try it on a fake review: save a text file `report.txt` whose only line is `===VERDICT=== APPROVE`, then run `python3 verdict_check.py report.txt`. In Windows PowerShell 5.1, write the file with `Set-Content -Path report.txt -Value '===VERDICT=== APPROVE' -Encoding utf8`: its `>` writes UTF-16, which `verdict_check.py` refuses.
 
 **Done when:** the test run's last line starts with `OK - 42 contract cases` and the exit code is 0, and step 4 prints `VERDICT: APPROVE`. Change the file to `looks fine` and it prints a `(not stated)` warning instead, with exit code 4: that is the safe default, not a failure. To gate a real reviewer, run `git diff | python3 examples/review_gate.py 'codex exec --model gpt-5'` and read the exit code: 0 approve, 3 changes requested, 4 the model broke the format.
 

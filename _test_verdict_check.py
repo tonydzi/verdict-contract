@@ -131,6 +131,36 @@ def main():
             if blocker and (paths[blocker] + ": VERDICT: " + text) not in out:
                 fails.append("multi %r: no '<file>: VERDICT: %s' line: %r" % (
                     names, text, out))
+    # UTF-16 (Windows PowerShell 5.1 `'...' > report.txt`): still exit 1 and no
+    # verdict line, but stderr is one line that names the file and says UTF-16,
+    # not a raw codec error (#19).
+    utf16 = [("UTF-16LE", b"\xff\xfe" + (S + "APPROVE\r\n").encode("utf-16-le")),
+             ("UTF-16BE", b"\xfe\xff" + (S + "APPROVE\r\n").encode("utf-16-be"))]
+    with tempfile.TemporaryDirectory() as d:
+        for label, data in utf16:
+            path = os.path.join(d, "report.txt")
+            with open(path, "wb") as f:
+                f.write(data)
+            p = subprocess.run([sys.executable, CLI, path], capture_output=True)
+            err = p.stderr.decode("utf-8", "replace")
+            if p.returncode != 1 or p.stdout:
+                fails.append("%s file -> exit %s, stdout %r; want 1 and no verdict" % (
+                    label, p.returncode, p.stdout))
+            if "UTF-16" not in err or path not in err or "Set-Content" not in err:
+                fails.append("%s file: hint lacks UTF-16, the file name or the fix: %r" % (
+                    label, err))
+            if "codec" in err or len(err.splitlines()) != 1:
+                fails.append("%s file: want one line and no raw codec error: %r" % (label, err))
+            p = subprocess.run([sys.executable, CLI, "-"], input=data, capture_output=True)
+            err = p.stderr.decode("utf-8", "replace")
+            if p.returncode != 1 or "UTF-16" not in err or "<stdin>" not in err:
+                fails.append("%s stdin -> exit %s, stderr %r" % (label, p.returncode, err))
+    # Other invalid UTF-8 keeps the codec error: the hint is for a UTF-16 mark only.
+    p = subprocess.run([sys.executable, CLI, "-"], input=b"ok \xff\xfe\n", capture_output=True)
+    err = p.stderr.decode("utf-8", "replace")
+    if p.returncode != 1 or "UTF-16" in err or "codec" not in err:
+        fails.append("invalid UTF-8 without a UTF-16 mark -> exit %s, stderr %r" % (
+            p.returncode, err))
     rc, _ = run(b"\xff\xfe bad utf8\n")
     if rc not in (1, 2):
         fails.append("invalid UTF-8 -> %s, want 1 or 2 (never a verdict)" % rc)
